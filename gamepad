@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GamePad Pro Engine</title>
+<style>
+  :root {
+    --bg-main: #0b0f19;
+    --bg-card: #151c2c;
+    --bg-card-hover: #1e293b;
+    --ac: #00ff88;
+    --ac-glow: rgba(0, 255, 136, 0.25);
+    --tx: #f8fafc;
+    --tx2: #94a3b8;
+    --border: rgba(255, 255, 255, 0.1);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  body {
+    background: var(--bg-main);
+    color: var(--tx);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Navigation Bar */
+  .navbar {
+    height: 48px;
+    background: #0f172a;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    z-index: 50;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: var(--ac);
+  }
+
+  .nav-items {
+    display: flex;
+    gap: 4px;
+    background: rgba(0, 0, 0, 0.3);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .ni {
+    padding: 5px 12px;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 5px;
+    cursor: pointer;
+    color: var(--tx2);
+    transition: all 0.2s;
+  }
+
+  .ni.on {
+    background: var(--ac);
+    color: #000;
+  }
+
+  /* Screens Wrapper */
+  .screens {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .scr {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+  }
+
+  .scr.active {
+    display: flex;
+  }
+
+  /* Editor Screen Layout */
+  .ed-wrap {
+    flex: 1;
+    display: flex;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .e-can {
+    flex: 1;
+    position: relative;
+    background: radial-gradient(circle, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 10px 10px;
+  }
+
+  /* Properties Sidebar */
+  .cp {
+    width: 220px;
+    background: var(--bg-card);
+    border-left: 1px solid var(--border);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transform: translateX(100%);
+    transition: transform 0.25s ease;
+    z-index: 30;
+  }
+
+  .cp.open {
+    transform: translateX(0);
+  }
+
+  .cp-title {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--ac);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+  }
+
+  .cp-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cp-lbl {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--tx2);
+    text-transform: uppercase;
+  }
+
+  .sw-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .sw {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+  }
+
+  .sw.on {
+    border-color: #fff;
+  }
+
+  /* Controls Toolbars */
+  .tb {
+    height: 36px;
+    background: rgba(15, 23, 42, 0.9);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+  }
+
+  .tb-btn {
+    padding: 4px 8px;
+    font-size: 9px;
+    font-weight: 700;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    color: var(--tx);
+    cursor: pointer;
+  }
+
+  .tb-btn.on {
+    background: var(--ac);
+    color: #000;
+  }
+
+  /* GamePad Elements Base Styles */
+  .gp {
+    position: absolute;
+    box-sizing: border-box;
+    cursor: move;
+  }
+
+  .gp.sel {
+    outline: 2px dashed var(--ac);
+    outline-offset: 2px;
+  }
+
+  /* Preview Screen */
+  .pv-wrap {
+    flex: 1;
+    position: relative;
+    background: #020617;
+  }
+
+  .pv-bg {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, #0f172a 0%, #020617 100%);
+    opacity: 0.8;
+  }
+
+  .pv-gp {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+  }
+
+  /* Modals */
+  .modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+
+  .modal.open {
+    display: flex;
+  }
+
+  .modal-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: 320px;
+    max-height: 80vh;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Preset Row */
+  .pre-row {
+    display: flex;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #0f172a;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pre-card {
+    flex: 1;
+    padding: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pre-card.on {
+    border-color: var(--ac);
+    background: rgba(0, 255, 136, 0.05);
+  }
+
+  /* Key Picker Grid */
+  .kp-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  .kp-key {
+    padding: 6px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .kp-key.sel {
+    background: var(--ac);
+    color: #000;
+  }
+
+  .kp-cat {
+    grid-column: span 4;
+    font-size: 8px;
+    font-weight: 800;
+    color: var(--tx2);
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--ac);
+    color: #000;
+    font-weight: 800;
+    font-size: 10px;
+    padding: 6px 16px;
+    border-radius: 20px;
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    z-index: 200;
+    box-shadow: 0 4px 12px var(--ac-glow);
+  }
+
+  .toast.show {
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <div class="navbar">
+    <div class="brand">
+      <span style="font-size:16px;">🎮</span> GamePad Pro Engine
+    </div>
+    <div class="nav-items">
+      <div class="ni" data-s="scrCtrl" onclick="nav(this)">EDITOR</div>
+      <div class="ni on" data-s="scrPrev" onclick="nav(this)">TEST BOX</div>
+    </div>
+  </div>
+
+  <!-- Main Screens Container -->
+  <div class="screens">
+
+    <!-- CONTROL EDITOR SCREEN -->
+    <div class="scr" id="scrCtrl">
+      <div class="pre-row" id="preRow"></div>
+      
+      <div class="ed-wrap">
+        <div class="e-can" id="eCan" onclick="if(event.target===this) desel()"></div>
+
+        <!-- Properties Panel -->
+        <div class="cp" id="cp">
+          <div class="cp-title" id="cpT">Button Properties</div>
+          
+          <div class="cp-sec">
+            <div class="cp-lbl">Key Mapping</div>
+            <button class="tb-btn" id="keyCur" onclick="openKeyPicker()" style="width:100%; text-align:left;">None</button>
+          </div>
+
+          <div class="cp-sec">
+            <div class="cp-lbl">Size (<span id="szV">44</span>px)</div>
+            <input type="range" id="szSl" min="20" max="120" value="44" oninput="uSz(this.value)" style="width:100%">
+          </div>
+
+          <div class="cp-sec">
+            <div class="cp-lbl">Opacity (<span id="opV">80%</span>)</div>
+            <input type="range" id="opSl" min="10" max="100" value="80" oninput="uOp(this.value)" style="width:100%">
+          </div>
+
+          <div class="cp-sec">
+            <div class="cp-lbl">Color Swatch</div>
+            <div class="sw-row" id="swRow"></div>
+          </div>
+
+          <div style="flex:1"></div>
+          <button class="tb-btn" onclick="delEl()" style="background:#ef4444; color:#fff; border:none; padding:8px;">Delete Control</button>
+        </div>
+      </div>
+
+      <div class="tb">
+        <div style="display:flex; gap:6px;">
+          <button class="tb-btn" onclick="openAddModal()">+ Add Element</button>
+          <button class="tb-btn" id="tbG" onclick="togGrid()">Grid</button>
+          <button class="tb-btn" id="tbS" onclick="togSnap()">Snap</button>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="tb-btn" onclick="exportLayoutJSON()">Export</button>
+          <button class="tb-btn" onclick="importLayoutJSON()">Import</button>
+          <button class="tb-btn" onclick="resetLay()">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIVE PREVIEW / TEST BOX SCREEN -->
+    <div class="scr active" id="scrPrev">
+      <div class="pv-wrap" id="pvWrap">
+        <div class="pv-bg"></div>
+        <div class="pv-gp" id="pvGp"></div>
+
+        <!-- Diagnostic Panel Overlay -->
+        <div id="diagBox" style="position: absolute; top: 12px; left: 12px; width: 220px; background: rgba(15,23,42,0.85); border: 1px solid rgba(255,255,255,0.15); backdrop-filter: blur(8px); border-radius: 8px; padding: 10px; font-family: monospace; font-size: 10px; color: #e2e8f0; pointer-events: none; z-index: 100;">
+          <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; margin-bottom: 6px; font-weight: bold; color: var(--ac);">
+            <span>PRO DIAGNOSTICS</span>
+            <span id="diagFps">60 FPS</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <span>LATENCY:</span>
+            <span id="diagLat" style="color: #22c55e;">16 ms</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+            <span>PALM ZONE:</span>
+            <span style="color: #ef4444;">ACTIVE (0-15px)</span>
+          </div>
+          <div style="font-weight: bold; margin-bottom: 2px; color: var(--tx2);">LIVE INPUT LOG:</div>
+          <div id="diagLog" style="height: 65px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; font-size: 9px; color: #94a3b8;">
+            <div>[SYSTEM] Multitouch Engine Ready</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tb">
+        <button class="tb-btn" onclick="toggleGyro()">Toggle Gyro Aim</button>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:9px; font-weight:700;">HUD OPACITY:</span>
+          <input type="range" min="10" max="100" value="100" oninput="uMaster(this.value)" style="width:80px;">
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Add Element Modal -->
+  <div class="modal" id="modalAdd">
+    <div class="modal-box">
+      <div style="font-size:12px; font-weight:800; color:var(--ac);">Add Control Element</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;" id="addGrid"></div>
+      <button class="tb-btn" onclick="closeAddModal()" style="margin-top:8px;">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Key Mapper Modal -->
+  <div class="modal" id="modalKey">
+    <div class="modal-box">
+      <div style="font-size:12px; font-weight:800; color:var(--ac);">Bind Key / Action</div>
+      <div class="kp-grid" id="kpGrid"></div>
+      <div style="display:flex; gap:6px; margin-top:8px;">
+        <button class="tb-btn" onclick="confirmKey()" style="flex:1; background:var(--ac); color:#000;">Bind</button>
+        <button class="tb-btn" onclick="closeKeyPicker()" style="flex:1;">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast">Toast Message</div>
+
+<script>
+// Key Categories Setup
+const keyCategories = [
+  { cat: "Letters", keys: ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"] },
+  { cat: "Numbers", keys: ["1","2","3","4","5","6","7","8","9","0"] },
+  { cat: "Modifiers", keys: ["Shift","Ctrl","Alt","Space","Enter","Tab","Esc"] },
+  { cat: "Mouse", keys: ["LMB","RMB","MMB"] },
+  { cat: "F-Keys", keys: ["F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12"] }
+];
+
+const constPresets = {
+  flash: {
+    name: "Flash Games",
+    desc: "Ruffle / Browser Flash",
+    icon: "⚡",
+    chip: "FLASH",
+    elements: [
+      { id: "dpad", type: "dpad", x: 24, y: 80, size: 75, opacity: 0.7, color: "#1a2744", key: "Arrows", haptic: "light", dpadMode: "8way" },
+      { id: "btn-z", type: "face", label: "Z", x: 520, y: 115, size: 42, opacity: 0.75, color: "#22c55e", key: "Z", haptic: "medium", shape: "round" },
+      { id: "btn-x", type: "face", label: "X", x: 562, y: 73, size: 42, opacity: 0.75, color: "#ef4444", key: "X", haptic: "medium", shape: "round", turbo: true, turboSpeed: 100 },
+      { id: "btn-sp", type: "face", label: "Space", x: 520, y: 42, size: 42, opacity: 0.75, color: "#eab308", key: "Space", haptic: "heavy", shape: "rounded_rect", isToggle: false },
+      { id: "btn-c", type: "face", label: "C", x: 478, y: 115, size: 42, opacity: 0.75, color: "#3b82f6", key: "C", haptic: "light", shape: "round" }
+    ]
+  },
+  pc: {
+    name: "PC Games",
+    desc: "Winlator / ExaGear",
+    icon: "🖥️",
+    chip: "PC",
+    elements: [
+      { id: "stick", type: "stick", x: 30, y: 115, size: 62, opacity: 0.7, color: "#1a2744", key: "WASD", dynamicStick: true, deadzone: 0.15 },
+      { id: "dpad", type: "dpad", x: 24, y: 24, size: 58, opacity: 0.6, color: "#1a2744", key: "Arrows", dpadMode: "4way" },
+      { id: "btn-f", type: "face", label: "F", x: 555, y: 95, size: 40, opacity: 0.75, color: "#22c55e", key: "F" },
+      { id: "btn-e", type: "face", label: "E", x: 595, y: 55, size: 40, opacity: 0.75, color: "#ef4444", key: "E" },
+      { id: "trackpad", type: "trackpad", x: 460, y: 130, w: 120, h: 70, opacity: 0.4, color: "#1a2744", key: "Mouse", sensitivity: 1.2 }
+    ]
+  }
+};
+
+// Application State
+let selId = null;
+let gridOn = true;
+let snapOn = false;
+let elems = [];
+let curKey = null;
+let activePreset = "flash";
+
+// Features State
+let gyroEnabled = false;
+let activeToggleStates = new Map();
+let activeTurboTimers = new Map();
+let inputLogBuffer = [];
+let fpsCounter = 60;
+let lastFrameTime = performance.now();
+
+// Multi-Touch Tracking
+const activePointers = new Map();
+
+window.addEventListener('DOMContentLoaded', () => {
+  renderPresets();
+  selectPreset('flash');
+  initGyroscopeListener();
+  startDiagnosticLoop();
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (selId && document.activeElement.tagName !== 'INPUT') delEl();
+    } else if (e.key === 'Escape') {
+      desel();
+    }
+  });
+
+  navDirect('scrPrev');
+});
+
+function navDirect(targetScr) {
+  document.querySelectorAll('.ni').forEach(b => {
+    b.classList.toggle('on', b.dataset.s === targetScr);
+  });
+  document.querySelectorAll('.scr').forEach(s => s.classList.remove('active'));
+  const targetElem = document.getElementById(targetScr);
+  if (targetElem) targetElem.classList.add('active');
+
+  if (targetScr === 'scrCtrl') renderEditor();
+  if (targetScr === 'scrPrev') renderPreview();
+}
+
+function nav(btn) {
+  navDirect(btn.dataset.s);
+}
+
+function initGyroscopeListener() {
+  if (window.DeviceOrientationEvent) {
+    window.addEventListener('deviceorientation', (event) => {
+      if (!gyroEnabled) return;
+      const tiltX = event.gamma;
+      const tiltY = event.beta;
+      if (tiltX !== null && tiltY !== null) {
+        logDiagnosticInput(`Gyro: X:${Math.round(tiltX)}° Y:${Math.round(tiltY)}°`);
+      }
+    });
+  }
+}
+
+function toggleGyro() {
+  gyroEnabled = !gyroEnabled;
+  toast(gyroEnabled ? "Gyroscope Aiming: ENABLED" : "Gyroscope Aiming: DISABLED");
+}
+
+function triggerHaptic(type = "light") {
+  if (!navigator.vibrate) return;
+  switch (type) {
+    case "light": navigator.vibrate(10); break;
+    case "medium": navigator.vibrate(25); break;
+    case "heavy": navigator.vibrate([40, 20, 40]); break;
+  }
+}
+
+function startDiagnosticLoop() {
+  function loop(now) {
+    const delta = now - lastFrameTime;
+    lastFrameTime = now;
+    fpsCounter = Math.round(1000 / (delta || 16.6));
+
+    const hudFps = document.getElementById('diagFps');
+    if (hudFps) hudFps.textContent = `${fpsCounter} FPS`;
+
+    const hudLat = document.getElementById('diagLat');
+    if (hudLat) hudLat.textContent = `${Math.round(delta)} ms`;
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+}
+
+function logDiagnosticInput(msg) {
+  inputLogBuffer.unshift(`[${new Date().toLocaleTimeString().split(' ')[0]}] ${msg}`);
+  if (inputLogBuffer.length > 4) inputLogBuffer.pop();
+
+  const logContainer = document.getElementById('diagLog');
+  if (logContainer) {
+    logContainer.innerHTML = inputLogBuffer.map(l => `<div>${l}</div>`).join('');
+  }
+}
+
+function renderPresets() {
+  const row = document.getElementById('preRow');
+  if (!row) return;
+  row.innerHTML = Object.keys(constPresets).map(k => {
+    const p = constPresets[k];
+    return `
+      <div class="pre-card ${activePreset === k ? 'on' : ''}" onclick="selectPreset('${k}')">
+        <span>${p.icon}</span>
+        <div>
+          <div style="font-size:11px;font-weight:700">${p.name}</div>
+          <div style="font-size:8px;color:var(--tx2)">${p.desc}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function selectPreset(k) {
+  if (!constPresets[k]) return;
+  activePreset = k;
+  elems = JSON.parse(JSON.stringify(constPresets[k].elements));
+  renderPresets();
+  desel();
+  renderEditor();
+  toast(`Loaded ${constPresets[k].name}`);
+}
+
+function elHTML(el) {
+  const bg = el.color || '#1a2744';
+  const borderRadius = el.shape === 'rounded_rect' ? '8px' : '50%';
+
+  switch (el.type) {
+    case 'face':
+      return `
+        <div style="width:100%;height:100%;border-radius:${borderRadius};background:${bg};border:1.5px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;color:#fff;position:relative">
+          ${el.label || 'B'}
+          ${el.turbo ? '<span style="position:absolute;top:2px;right:2px;font-size:6px;color:#ef4444">⚡</span>' : ''}
+        </div>`;
+    case 'wide':
+      return `<div style="width:100%;height:100%;border-radius:6px;background:${bg};border:1.5px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff">${el.label || 'BTN'}</div>`;
+    case 'trackpad':
+      return `<div style="width:100%;height:100%;border-radius:8px;background:${bg};border:1px dashed var(--ac);display:flex;align-items:center;justify-content:center;font-size:8px;color:var(--ac)">TRACKPAD</div>`;
+    case 'dpad':
+      return `<div style="width:100%;height:100%;background:${bg};clip-path:polygon(33% 0%, 67% 0%, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 0% 67%, 0% 33%, 33% 33%);border:1px solid rgba(255,255,255,0.1)"></div>`;
+    case 'stick':
+      return `
+        <div style="width:100%;height:100%;border-radius:50%;background:${bg};border:1.5px solid var(--ac);display:flex;align-items:center;justify-content:center;position:relative">
+          <div style="width:40%;height:40%;border-radius:50%;background:var(--ac)"></div>
+        </div>`;
+    default:
+      return '';
+  }
+}
+
+function renderEditor() {
+  const c = document.getElementById('eCan');
+  if (!c) return;
+  c.innerHTML = '';
+  elems.forEach(el => {
+    const d = document.createElement('div');
+    d.className = `gp ${selId === el.id ? 'sel' : ''}`;
+    d.style.left = `${el.x}px`;
+    d.style.top = `${el.y}px`;
+    d.style.width = `${el.w || el.size || 40}px`;
+    d.style.height = `${el.h || el.size || 40}px`;
+    d.style.opacity = el.opacity;
+    d.innerHTML = elHTML(el);
+    d.onpointerdown = (e) => dragStart(e, el, d);
+    c.appendChild(d);
+  });
+}
+
+function dragStart(e, el, domNode) {
+  e.preventDefault();
+  if (e.clientX < 15) return;
+
+  selEl(el.id);
+  const c = document.getElementById('eCan');
+  if (!c) return;
+
+  try { domNode.setPointerCapture(e.pointerId); } catch (_) {}
+  const cr = c.getBoundingClientRect();
+
+  activePointers.set(e.pointerId, {
+    el: el,
+    domNode: domNode,
+    ox: e.clientX - cr.left - el.x,
+    oy: e.clientY - cr.top - el.y
+  });
+
+  const onPointerMove = (ev) => {
+    const ptr = activePointers.get(ev.pointerId);
+    if (!ptr) return;
+
+    let x = ev.clientX - cr.left - ptr.ox;
+    let y = ev.clientY - cr.top - ptr.oy;
+
+    if (snapOn) {
+      x = Math.round(x / 10) * 10;
+      y = Math.round(y / 10) * 10;
+    }
+
+    ptr.el.x = x;
+    ptr.el.y = y;
+
+    ptr.domNode.style.left = `${x}px`;
+    ptr.domNode.style.top = `${y}px`;
+  };
+
+  const onPointerEnd = (ev) => {
+    const ptr = activePointers.get(ev.pointerId);
+    if (ptr) {
+      try { ptr.domNode.releasePointerCapture(ev.pointerId); } catch (_) {}
+      activePointers.delete(ev.pointerId);
+    }
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerEnd);
+  };
+
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerEnd);
+}
+
+function selEl(id) {
+  selId = id;
+  const el = elems.find(e => e.id === id);
+  if (!el) return;
+
+  document.getElementById('cpT').textContent = el.label || el.type.toUpperCase();
+  document.getElementById('keyCur').textContent = el.key || 'None';
+  document.getElementById('szSl').value = el.size || 44;
+  document.getElementById('szV').textContent = el.size || 44;
+  document.getElementById('opSl').value = Math.round((el.opacity || 0.8) * 100);
+  document.getElementById('opV').textContent = `${Math.round((el.opacity || 0.8) * 100)}%`;
+
+  const colors = ['#1a2744', '#22c55e', '#ef4444', '#3b82f6', '#eab308', '#06b6d4'];
+  document.getElementById('swRow').innerHTML = colors.map(c => `
+    <div class="sw ${el.color === c ? 'on' : ''}" style="background:${c}" onclick="uColor('${c}')"></div>
+  `).join('');
+
+  document.getElementById('cp').classList.add('open');
+  renderEditor();
+}
+
+function desel() {
+  selId = null;
+  document.getElementById('cp').classList.remove('open');
+  renderEditor();
+}
+
+function uSz(v) {
+  const el = elems.find(e => e.id === selId);
+  if (el) {
+    el.size = parseInt(v);
+    document.getElementById('szV').textContent = v;
+    renderEditor();
+  }
+}
+
+function uOp(v) {
+  const el = elems.find(e => e.id === selId);
+  if (el) {
+    el.opacity = v / 100;
+    document.getElementById('opV').textContent = `${v}%`;
+    renderEditor();
+  }
+}
+
+function uColor(c) {
+  const el = elems.find(e => e.id === selId);
+  if (el) {
+    el.color = c;
+    renderEditor();
+  }
+}
+
+function delEl() {
+  elems = elems.filter(e => e.id !== selId);
+  desel();
+  toast('Element removed');
+}
+
+function togGrid() {
+  gridOn = !gridOn;
+  document.getElementById('tbG').classList.toggle('on', gridOn);
+}
+
+function togSnap() {
+  snapOn = !snapOn;
+  document.getElementById('tbS').classList.toggle('on', snapOn);
+  toast(snapOn ? 'Snap: ON' : 'Snap: OFF');
+}
+
+function resetLay() {
+  elems = JSON.parse(JSON.stringify(constPresets[activePreset].elements));
+  desel();
+  renderEditor();
+  toast('Layout Reset');
+}
+
+function exportLayoutJSON() {
+  navigator.clipboard.writeText(JSON.stringify(elems, null, 2)).then(() => toast("Layout Copied!"));
+}
+
+function importLayoutJSON() {
+  const str = prompt("Paste Layout JSON:");
+  if (str) {
+    try {
+      elems = JSON.parse(str);
+      renderEditor();
+      toast("Imported!");
+    } catch(e) { alert("Invalid JSON"); }
+  }
+}
+
+function openAddModal() {
+  const types = [
+    { type: 'face', label: 'Button', icon: '⚪' },
+    { type: 'wide', label: 'Wide Button', icon: '⬛' },
+    { type: 'dpad', label: 'D-Pad', icon: '➕' },
+    { type: 'stick', label: 'Analog Stick', icon: '🕹️' }
+  ];
+  document.getElementById('addGrid').innerHTML = types.map(t => `
+    <div class="pre-card" onclick="addEl('${t.type}')">
+      <span>${t.icon}</span>
+      <span style="font-size:10px; font-weight:700;">${t.label}</span>
+    </div>
+  `).join('');
+  document.getElementById('modalAdd').classList.add('open');
+}
+
+function closeAddModal() {
+  document.getElementById('modalAdd').classList.remove('open');
+}
+
+function addEl(type) {
+  const id = `${type}-${Date.now()}`;
+  elems.push({ id, type, x: 100, y: 100, size: 44, opacity: 0.8, color: '#1a2744', key: 'A' });
+  closeAddModal();
+  selEl(id);
+}
+
+function openKeyPicker() {
+  document.getElementById('kpGrid').innerHTML = keyCategories.map(c => `
+    <div class="kp-cat">${c.cat}</div>
+    ${c.keys.map(k => `<div class="kp-key" onclick="pickKey(this, '${k}')">${k}</div>`).join('')}
+  `).join('');
+  document.getElementById('modalKey').classList.add('open');
+}
+
+function closeKeyPicker() {
+  document.getElementById('modalKey').classList.remove('open');
+}
+
+function pickKey(el, k) {
+  document.querySelectorAll('.kp-key').forEach(b => b.classList.remove('sel'));
+  el.classList.add('sel');
+  curKey = k;
+}
+
+function confirmKey() {
+  if (curKey && selId) {
+    const el = elems.find(e => e.id === selId);
+    if (el) {
+      el.key = curKey;
+      if (el.type === 'face' || el.type === 'wide') el.label = curKey;
+      selEl(selId);
+    }
+  }
+  closeKeyPicker();
+}
+
+function renderPreview() {
+  const container = document.getElementById('pvGp');
+  if (!container) return;
+  container.innerHTML = '';
+
+  elems.forEach(el => {
+    const d = document.createElement('div');
+    d.className = 'gp';
+    d.style.left = `${el.x}px`;
+    d.style.top = `${el.y}px`;
+    d.style.width = `${el.w || el.size || 40}px`;
+    d.style.height = `${el.h || el.size || 40}px`;
+    d.style.opacity = el.opacity;
+    d.innerHTML = elHTML(el);
+
+    d.onpointerdown = (e) => handlePreviewPointerDown(e, el, d);
+    d.onpointerup = (e) => handlePreviewPointerUp(e, el, d);
+    d.onpointercancel = (e) => handlePreviewPointerUp(e, el, d);
+
+    container.appendChild(d);
+  });
+}
+
+function handlePreviewPointerDown(e, el, node) {
+  e.preventDefault();
+  if (e.clientX < 15) {
+    logDiagnosticInput("Palm Zone Rejected");
+    return;
+  }
+
+  try { node.setPointerCapture(e.pointerId); } catch (_) {}
+  triggerHaptic(el.haptic || "medium");
+
+  if (el.turbo) {
+    node.style.filter = 'brightness(1.5)';
+    const timer = setInterval(() => {
+      triggerHaptic('light');
+      logDiagnosticInput(`TURBO: ${el.key || el.label}`);
+    }, el.turboSpeed || 100);
+    activeTurboTimers.set(el.id, timer);
+    return;
+  }
+
+  node.style.filter = 'brightness(1.5)';
+  logDiagnosticInput(`Press: ${el.key || el.label || el.type}`);
+}
+
+function handlePreviewPointerUp(e, el, node) {
+  try { node.releasePointerCapture(e.pointerId); } catch (_) {}
+
+  if (activeTurboTimers.has(el.id)) {
+    clearInterval(activeTurboTimers.get(el.id));
+    activeTurboTimers.delete(el.id);
+  }
+
+  node.style.filter = 'none';
+  logDiagnosticInput(`Release: ${el.key || el.label || el.type}`);
+}
+
+function uMaster(v) {
+  document.getElementById('pvGp').style.opacity = v / 100;
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+</script>
+</body>
+</html>
